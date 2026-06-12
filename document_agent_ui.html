@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocAgent — Agentic Document Processing</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:       #0a0f1e;
+    --navy-2:     #111827;
+    --navy-3:     #1a2236;
+    --navy-4:     #243048;
+    --border:     #2a3a52;
+    --blue:       #3b82f6;
+    --blue-dim:   #1e40af;
+    --cyan:       #06b6d4;
+    --green:      #10b981;
+    --amber:      #f59e0b;
+    --red:        #ef4444;
+    --text:       #e2e8f0;
+    --text-dim:   #94a3b8;
+    --text-faint: #475569;
+    --mono:       'JetBrains Mono', monospace;
+    --sans:       'Inter', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Top bar ── */
+  header {
+    background: var(--navy-2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    background: var(--blue);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .header-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.25);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; } 50% { opacity:0.4; }
+  }
+  .header-status {
+    font-size: 12px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ── Main layout ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Left sidebar ── */
+  .sidebar {
+    width: 260px;
+    background: var(--navy-2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sidebar-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 10px;
+  }
+  .doc-item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+  }
+  .doc-item:hover { background: var(--navy-3); }
+  .doc-item.active {
+    background: var(--navy-3);
+    border-color: var(--blue-dim);
+  }
+  .doc-icon {
+    width: 32px; height: 32px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .doc-icon.invoice { background: rgba(59,130,246,0.15); }
+  .doc-icon.id      { background: rgba(16,185,129,0.15); }
+  .doc-icon.broken  { background: rgba(245,158,11,0.15); }
+  .doc-icon.arabic  { background: rgba(139,92,246,0.15); }
+  .doc-meta { flex: 1; min-width: 0; }
+  .doc-name {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .doc-type {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 1px;
+  }
+  .doc-status {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .doc-status.pending  { background: var(--text-faint); }
+  .doc-status.approved { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .doc-status.flagged  { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .doc-status.rejected { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+  .doc-status.running  {
+    background: var(--blue);
+    box-shadow: 0 0 6px var(--blue);
+    animation: pulse 0.8s infinite;
+  }
+
+  /* ── Content area ── */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--navy-2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  .tab {
+    padding: 14px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--blue);
+    border-bottom-color: var(--blue);
+  }
+  .tab-count {
+    background: var(--navy-4);
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-family: var(--mono);
+  }
+
+  /* ── Tab panels ── */
+  .tab-panel { display: none; flex: 1; overflow: hidden; }
+  .tab-panel.active { display: flex; }
+
+  /* ── Process panel ── */
+  .process-panel {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .process-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 24px;
+    gap: 20px;
+  }
+
+  .process-right {
+    width: 320px;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Graph visualization ── */
+  .graph-section {
+    background: var(--navy-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    flex-shrink: 0;
+  }
+  .graph-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 16px;
+  }
+  .graph-nodes {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .graph-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .node-box {
+    width: 72px; height: 40px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--navy-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text-dim);
+    transition: all 0.3s;
+    line-height: 1.2;
+    padding: 4px;
+  }
+  .node-box.active {
+    border-color: var(--blue);
+    background: rgba(59,130,246,0.15);
+    color: var(--blue);
+    box-shadow: 0 0 12px rgba(59,130,246,0.3);
+  }
+  .node-box.done {
+    border-color: var(--green);
+    background: rgba(16,185,129,0.1);
+    color: var(--green);
+  }
+  .node-box.flagged {
+    border-color: var(--amber);
+    background: rgba(245,158,11,0.1);
+    color: var(--amber);
+  }
+  .node-box.skipped {
+    opacity: 0.3;
+  }
+  .graph-arrow {
+    width: 20px;
+    height: 1px;
+    background: var(--border);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .graph-arrow::after {
+    content: '▶';
+    position: absolute;
+    right: -4px;
+    top: -6px;
+    font-size: 8px;
+    color: var(--border);
+  }
+  .graph-arrow.active::after { color: var(--blue); }
+  .graph-arrow.active { background: var(--blue); }
+
+  /* ── Run controls ── */
+  .run-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--sans);
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .btn-primary {
+    background: var(--blue);
+    color: white;
+  }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-ghost {
+    background: var(--navy-3);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); background: var(--navy-4); }
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    color: var(--red);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.25); }
+  .btn-success {
+    background: rgba(16,185,129,0.15);
+    color: var(--green);
+    border: 1px solid rgba(16,185,129,0.3);
+  }
+  .btn-success:hover { background: rgba(16,185,129,0.25); }
+
+  /* ── Log output ── */
+  .log-output {
+    flex: 1;
+    background: var(--navy-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-y: auto;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.8;
+  }
+  .log-line { display: flex; gap: 10px; }
+  .log-time { color: var(--text-faint); flex-shrink: 0; }
+  .log-action {
+    flex-shrink: 0;
+    min-width: 140px;
+    font-weight: 500;
+  }
+  .log-action.CLASSIFIER  { color: var(--cyan); }
+  .log-action.INVOICE_AGENT { color: var(--blue); }
+  .log-action.ID_AGENT    { color: #a78bfa; }
+  .log-action.VALIDATOR   { color: var(--amber); }
+  .log-action.RECOVERY    { color: #fb923c; }
+  .log-action.DECISION    { color: var(--text); }
+  .log-action.REVIEWER    { color: #f472b6; }
+  .log-action.HUMAN       { color: var(--green); }
+  .log-action.EDIT        { color: var(--cyan); }
+  .log-detail { color: var(--text-dim); }
+  .log-empty {
+    color: var(--text-faint);
+    text-align: center;
+    padding: 40px 0;
+    font-family: var(--sans);
+    font-size: 13px;
+  }
+
+  /* ── Result panel (right side) ── */
+  .result-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .result-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .result-card {
+    background: var(--navy-3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .result-card-title {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 10px;
+  }
+  .result-field {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .result-field:last-child { border-bottom: none; }
+  .result-field-key {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    flex-shrink: 0;
+  }
+  .result-field-val {
+    font-size: 11px;
+    color: var(--text);
+    text-align: right;
+    word-break: break-word;
+  }
+  .decision-banner {
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .decision-banner.APPROVED {
+    background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.3);
+  }
+  .decision-banner.FLAGGED_FOR_REVIEW {
+    background: rgba(245,158,11,0.1);
+    border: 1px solid rgba(245,158,11,0.3);
+  }
+  .decision-banner.REJECTED {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .decision-icon { font-size: 28px; margin-bottom: 6px; }
+  .decision-text {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .decision-text.APPROVED { color: var(--green); }
+  .decision-text.FLAGGED_FOR_REVIEW { color: var(--amber); }
+  .decision-text.REJECTED { color: var(--red); }
+  .decision-reason {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  /* ── Human approval UI ── */
+  .human-approval-card {
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.4);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .human-approval-card.visible { display: block; }
+  .human-approval-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--amber);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .human-approval-msg {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .approval-btns { display: flex; gap: 8px; }
+
+  /* ── Checker items ── */
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 11.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .check-item:last-child { border-bottom: none; }
+  .check-icon { flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Chat panel ── */
+  .chat-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .message {
+    display: flex;
+    gap: 12px;
+    max-width: 700px;
+  }
+  .message.user { align-self: flex-end; flex-direction: row-reverse; }
+  .message-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+  .message.agent .message-avatar {
+    background: rgba(59,130,246,0.2);
+    border: 1px solid rgba(59,130,246,0.3);
+    color: var(--blue);
+    font-size: 12px;
+  }
+  .message.user .message-avatar {
+    background: rgba(16,185,129,0.2);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: var(--green);
+  }
+  .message-bubble {
+    background: var(--navy-3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    max-width: 560px;
+  }
+  .message.user .message-bubble {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+  }
+  .tool-call-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.25);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--cyan);
+    margin: 4px 4px 4px 0;
+  }
+  .chat-input-area {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--navy-2);
+  }
+  .chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .suggestion-chip {
+    background: var(--navy-3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .suggestion-chip:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+    background: rgba(59,130,246,0.08);
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--navy-3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 13px;
+    color: var(--text);
+    font-family: var(--sans);
+    resize: none;
+    outline: none;
+    min-height: 42px;
+    max-height: 120px;
+    transition: border-color 0.15s;
+  }
+  .chat-input:focus { border-color: var(--blue); }
+  .chat-input::placeholder { color: var(--text-faint); }
+  .send-btn {
+    width: 42px; height: 42px;
+    background: var(--blue);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .send-btn:hover { background: #2563eb; }
+  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Audit log panel ── */
+  .audit-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 24px;
+    gap: 16px;
+  }
+  .audit-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .audit-filter {
+    background: var(--navy-3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    outline: none;
+    cursor: pointer;
+  }
+  .audit-log-table {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--navy-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .audit-row {
+    display: grid;
+    grid-template-columns: 150px 70px 160px 1fr;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    gap: 12px;
+    transition: background 0.1s;
+  }
+  .audit-row:last-child { border-bottom: none; }
+  .audit-row:hover { background: var(--navy-3); }
+  .audit-row.header {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    background: var(--navy-3);
+    border-radius: 12px 12px 0 0;
+  }
+  .audit-row.header:hover { background: var(--navy-3); }
+
+  /* ── Typing indicator ── */
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .typing-dot {
+    width: 6px; height: 6px;
+    background: var(--text-dim);
+    border-radius: 50%;
+    animation: typing 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing {
+    0%,60%,100% { opacity:0.3; transform:translateY(0); }
+    30% { opacity:1; transform:translateY(-4px); }
+  }
+
+  /* ── Scrollbars ── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--navy-4); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚕</div>
+    DocAgent
+    <span style="color:var(--text-faint);font-weight:300">v2</span>
+  </div>
+  <div class="header-badge">LangGraph · Multi-Agent · Human-in-the-Loop</div>
+  <div class="header-right">
+    <div class="header-status">
+      <div class="status-dot"></div>
+      System ready
+    </div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Documents</div>
+      <div class="doc-item active" onclick="selectDoc('DOC001')" id="sidebar-DOC001">
+        <div class="doc-icon invoice">🧾</div>
+        <div class="doc-meta">
+          <div class="doc-name">invoice_cairo_pharma.pdf</div>
+          <div class="doc-type">Invoice</div>
+        </div>
+        <div class="doc-status pending" id="status-DOC001"></div>
+      </div>
+      <div class="doc-item" onclick="selectDoc('DOC002')" id="sidebar-DOC002">
+        <div class="doc-icon id">🪪</div>
+        <div class="doc-meta">
+          <div class="doc-name">national_id_ahmed.jpg</div>
+          <div class="doc-type">National ID</div>
+        </div>
+        <div class="doc-status pending" id="status-DOC002"></div>
+      </div>
+      <div class="doc-item" onclick="selectDoc('DOC003')" id="sidebar-DOC003">
+        <div class="doc-icon broken">⚠️</div>
+        <div class="doc-meta">
+          <div class="doc-name">invoice_missing_fields.pdf</div>
+          <div class="doc-type">Incomplete Invoice</div>
+        </div>
+        <div class="doc-status pending" id="status-DOC003"></div>
+      </div>
+      <div class="doc-item" onclick="selectDoc('DOC004')" id="sidebar-DOC004">
+        <div class="doc-icon arabic">🪪</div>
+        <div class="doc-meta">
+          <div class="doc-name">arabic_id_fatima.jpg</div>
+          <div class="doc-type">Arabic National ID</div>
+        </div>
+        <div class="doc-status pending" id="status-DOC004"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="flex:1; overflow-y:auto;">
+      <div class="sidebar-label">Batch Operations</div>
+      <button class="btn btn-primary" style="width:100%;margin-bottom:8px;" onclick="runBatch()">
+        ▶ Process All Documents
+      </button>
+      <button class="btn btn-ghost" style="width:100%;" onclick="resetAll()">
+        ↺ Reset All
+      </button>
+
+      <div style="margin-top:20px;">
+        <div class="sidebar-label">Summary</div>
+        <div id="batch-summary" style="font-size:12px;color:var(--text-dim);line-height:2;">
+          No documents processed yet.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('process')" id="tab-process">
+        ⚙ Process
+      </div>
+      <div class="tab" onclick="switchTab('chat')" id="tab-chat">
+        💬 Chat Agent
+        <span class="tab-count" id="chat-count">0</span>
+      </div>
+      <div class="tab" onclick="switchTab('audit')" id="tab-audit">
+        📋 Audit Log
+        <span class="tab-count" id="audit-count">0</span>
+      </div>
+    </div>
+
+    <!-- Process Tab -->
+    <div class="tab-panel active" id="panel-process">
+      <div class="process-panel">
+
+        <div class="process-left">
+
+          <!-- Graph visualization -->
+          <div class="graph-section">
+            <div class="graph-title">Agent Pipeline</div>
+            <div class="graph-nodes" id="graph-nodes">
+              <div class="graph-node">
+                <div class="node-box" id="node-classifier">Classifier</div>
+              </div>
+              <div class="graph-arrow" id="arrow-1"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-specialist">Specialist</div>
+              </div>
+              <div class="graph-arrow" id="arrow-2"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-validator">Validator</div>
+              </div>
+              <div class="graph-arrow" id="arrow-3"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-recovery">Recovery</div>
+              </div>
+              <div class="graph-arrow" id="arrow-4"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-decision">Decision</div>
+              </div>
+              <div class="graph-arrow" id="arrow-5"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-reviewer">Reviewer</div>
+              </div>
+              <div class="graph-arrow" id="arrow-6"></div>
+              <div class="graph-node">
+                <div class="node-box" id="node-human">Human<br>Approval</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="run-controls">
+            <button class="btn btn-primary" id="run-btn" onclick="runCurrentDoc()">
+              ▶ Run Document
+            </button>
+            <button class="btn btn-ghost" onclick="clearLog()">Clear Log</button>
+            <span id="running-label" style="font-size:12px;color:var(--text-dim);display:none;">
+              Processing...
+            </span>
+          </div>
+
+          <!-- Human approval card (shown when agent flags for review) -->
+          <div class="human-approval-card" id="human-card">
+            <div class="human-approval-title">⏸ Human Review Required</div>
+            <div class="human-approval-msg" id="human-msg">
+              This document has been flagged by the reviewer agent. Your decision is required before processing can continue.
+            </div>
+            <div class="approval-btns">
+              <button class="btn btn-success" onclick="humanDecide(true)">✓ Approve</button>
+              <button class="btn btn-danger" onclick="humanDecide(false)">✗ Reject</button>
+            </div>
+          </div>
+
+          <!-- Log -->
+          <div class="log-output" id="log-output">
+            <div class="log-empty">Select a document and click Run to begin processing.</div>
+          </div>
+        </div>
+
+        <!-- Right panel: results -->
+        <div class="process-right">
+          <div class="result-header">Results — <span id="result-doc-id">No document selected</span></div>
+          <div class="result-body" id="result-body">
+            <div style="padding:40px 16px;text-align:center;color:var(--text-faint);font-size:13px;">
+              Run a document to see extracted fields and decisions here.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Chat Tab -->
+    <div class="tab-panel" id="panel-chat">
+      <div class="chat-panel">
+        <div class="chat-messages" id="chat-messages">
+          <div class="message agent">
+            <div class="message-avatar">AI</div>
+            <div class="message-bubble">
+              Hello! I'm the DocAgent chat assistant. I can answer questions about documents, edit fields, and show audit logs. What would you like to know?
+              <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
+                <span class="tool-call-badge">🔍 query_documents</span>
+                <span class="tool-call-badge">✏️ edit_document</span>
+                <span class="tool-call-badge">📋 list_documents</span>
+                <span class="tool-call-badge">🕐 get_audit_log</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-area">
+          <div class="chat-suggestions" id="chat-suggestions">
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">What is Ahmed's date of birth?</div>
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">Edit Ahmed's department to Surgery</div>
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">What is Fatima's expiry date?</div>
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">List all documents</div>
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">Show audit log for DOC002</div>
+            <div class="suggestion-chip" onclick="sendSuggestion(this)">What is the total on the Cairo Pharma invoice?</div>
+          </div>
+          <div class="chat-input-row">
+            <textarea class="chat-input" id="chat-input" placeholder="Ask about documents, edit fields, query data..." rows="1"
+              onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+            <button class="send-btn" id="send-btn" onclick="sendChat()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Log Tab -->
+    <div class="tab-panel" id="panel-audit">
+      <div class="audit-panel">
+        <div class="audit-controls">
+          <select class="audit-filter" id="audit-filter" onchange="renderAuditLog()">
+            <option value="all">All Documents</option>
+            <option value="DOC001">DOC001</option>
+            <option value="DOC002">DOC002</option>
+            <option value="DOC003">DOC003</option>
+            <option value="DOC004">DOC004</option>
+          </select>
+          <button class="btn btn-ghost" onclick="clearAuditLog()">Clear Log</button>
+          <span style="font-size:12px;color:var(--text-dim);margin-left:auto;" id="audit-total">
+            0 entries
+          </span>
+        </div>
+        <div class="audit-log-table">
+          <div class="audit-row header">
+            <span>Timestamp</span>
+            <span>Doc ID</span>
+            <span>Action</span>
+            <span>Detail</span>
+          </div>
+          <div id="audit-log-rows">
+            <div style="padding:40px;text-align:center;color:var(--text-faint);font-size:13px;font-family:var(--sans);">
+              No audit entries yet. Process a document to begin.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const DOCS = {
+  DOC001: {
+    name: 'invoice_cairo_pharma.pdf', type: 'Invoice',
+    text: `INVOICE\nInvoice Number: INV-2024-0892\nDate: 15 March 2024\nDue Date: 15 April 2024\nVendor: Cairo Pharma Supplies Co.\nVendor Tax ID: 123-456-789\nBill To: Al Salam Hospital, Cairo\nItems:\n  Medical Gloves x500 @ EGP 2.50 = EGP 1,250.00\n  Surgical Masks x1000 @ EGP 1.80 = EGP 1,800.00\nTotal Due: EGP 3,477.00\nVAT (14%): EGP 427.00\nPayment Terms: Net 30`
+  },
+  DOC002: {
+    name: 'national_id_ahmed.jpg', type: 'National ID',
+    text: `ARAB REPUBLIC OF EGYPT - NATIONAL ID CARD\nName: Ahmed Mohamed Hassan\nNational ID: 29901152501234\nDate of Birth: 15/01/1999\nGovernorate: Cairo\nDepartment: Cardiology\nIssue Date: 10/03/2022\nExpiry Date: 10/03/2027\nGender: Male`
+  },
+  DOC003: {
+    name: 'invoice_missing_fields.pdf', type: 'Incomplete Invoice',
+    text: `INVOICE\nDate: March 2024\nFrom: Some Supplier\nTotal Amount: EGP 5,000`
+  },
+  DOC004: {
+    name: 'arabic_id_fatima.jpg', type: 'Arabic National ID',
+    text: `جمهورية مصر العربية\nبطاقة الرقم القومي\nالاسم: فاطمة علي محمود\nالرقم القومي: 30005201234567\nتاريخ الميلاد: 20/05/2000\nالمحافظة: الإسكندرية\nالقسم: الجراحة\nتاريخ الإصدار: 15/06/2023\nتاريخ الانتهاء: 15/06/2028\nالنوع: أنثى`
+  }
+};
+
+let currentDoc = 'DOC001';
+let auditLog = [];
+let docResults = {};
+let chatCount = 0;
+let pendingHumanResolve = null;
+let isRunning = false;
+let chatHistory = [];
+
+// ── UI helpers ───────────────────────────────────────────────────────────────
+function selectDoc(id) {
+  currentDoc = id;
+  document.querySelectorAll('.doc-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('sidebar-' + id).classList.add('active');
+  document.getElementById('result-doc-id').textContent = id;
+  if (docResults[id]) showResults(docResults[id]);
+}
+
+function switchTab(name) {
+  ['process','chat','audit'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    document.getElementById('panel-' + t).classList.toggle('active', t === name);
+  });
+}
+
+function setDocStatus(id, status) {
+  const el = document.getElementById('status-' + id);
+  el.className = 'doc-status ' + status;
+}
+
+function setNode(id, state) {
+  const el = document.getElementById('node-' + id);
+  el.className = 'node-box ' + state;
+}
+
+function setArrow(id, active) {
+  const el = document.getElementById('arrow-' + id);
+  el.className = 'graph-arrow' + (active ? ' active' : '');
+}
+
+function resetNodes() {
+  ['classifier','specialist','validator','recovery','decision','reviewer','human'].forEach(n => setNode(n, ''));
+  ['1','2','3','4','5','6'].forEach(a => setArrow(a, false));
+}
+
+function now() {
+  return new Date().toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+}
+
+function logLine(docId, action, detail) {
+  const entry = { timestamp: now(), doc_id: docId, action, detail };
+  auditLog.push(entry);
+  document.getElementById('audit-count').textContent = auditLog.length;
+
+  const el = document.getElementById('log-output');
+  const isEmpty = el.querySelector('.log-empty');
+  if (isEmpty) isEmpty.remove();
+
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `
+    <span class="log-time">${entry.timestamp}</span>
+    <span class="log-action ${action}">${action}</span>
+    <span class="log-detail">${detail}</span>
+  `;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+  renderAuditLog();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Simulated agent pipeline ─────────────────────────────────────────────────
+// Realistic simulation of what the LangGraph pipeline does.
+// In production this calls your Python backend.
+async function runCurrentDoc() {
+  if (isRunning) return;
+  isRunning = true;
+
+  const docId = currentDoc;
+  const doc = DOCS[docId];
+  const btn = document.getElementById('run-btn');
+  const label = document.getElementById('running-label');
+
+  btn.disabled = true;
+  label.style.display = 'inline';
+  resetNodes();
+  setDocStatus(docId, 'running');
+  document.getElementById('result-body').innerHTML = '';
+  document.getElementById('human-card').classList.remove('visible');
+
+  const log = (action, detail) => logLine(docId, action, detail);
+
+  // Clear log
+  document.getElementById('log-output').innerHTML = '';
+
+  // ── Node 1: Classifier
+  setNode('classifier', 'active');
+  log('CLASSIFIER', 'Analyzing document type and language...');
+  await sleep(900);
+
+  let docType, language, confidence;
+  if (docId === 'DOC001') { docType = 'invoice'; language = 'english'; confidence = 0.97; }
+  else if (docId === 'DOC002') { docType = 'national_id'; language = 'english'; confidence = 0.95; }
+  else if (docId === 'DOC003') { docType = 'invoice'; language = 'english'; confidence = 0.72; }
+  else { docType = 'national_id'; language = 'arabic'; confidence = 0.93; }
+
+  log('CLASSIFIER', `→ ${docType} (${Math.round(confidence*100)}% confidence, language: ${language})`);
+  setNode('classifier', 'done');
+  setArrow('1', true);
+  await sleep(400);
+
+  // ── Node 2: Specialist
+  const specialistLabel = docType === 'invoice' ? 'Invoice Specialist' : 'ID Specialist';
+  setNode('specialist', 'active');
+  document.getElementById('node-specialist').textContent = specialistLabel;
+  const agentKey = docType === 'invoice' ? 'INVOICE_AGENT' : 'ID_AGENT';
+  log(agentKey, `Extracting ${docType} fields${language === 'arabic' ? ' (translating Arabic → English)' : ''}...`);
+  await sleep(1100);
+
+  let extractedFields, missingFields;
+  if (docId === 'DOC001') {
+    extractedFields = { invoice_number: 'INV-2024-0892', date: '15 March 2024', due_date: '15 April 2024', vendor_name: 'Cairo Pharma Supplies Co.', vendor_tax_id: '123-456-789', bill_to: 'Al Salam Hospital, Cairo', total_amount: 'EGP 3,477.00', vat_amount: 'EGP 427.00', payment_terms: 'Net 30' };
+    missingFields = [];
+  } else if (docId === 'DOC002') {
+    extractedFields = { full_name: 'Ahmed Mohamed Hassan', national_id_number: '29901152501234', date_of_birth: '15/01/1999', governorate: 'Cairo', department: 'Cardiology', issue_date: '10/03/2022', expiry_date: '10/03/2027', gender: 'Male' };
+    missingFields = [];
+  } else if (docId === 'DOC003') {
+    extractedFields = { date: 'March 2024', vendor_name: 'Some Supplier', total_amount: 'EGP 5,000' };
+    missingFields = ['invoice_number', 'vendor_tax_id', 'due_date', 'vat_amount'];
+  } else {
+    extractedFields = { full_name: 'Fatima Ali Mahmoud', national_id_number: '30005201234567', date_of_birth: '20/05/2000', governorate: 'Alexandria', department: 'Surgery', issue_date: '15/06/2023', expiry_date: '15/06/2028', gender: 'Female' };
+    missingFields = [];
+  }
+
+  log(agentKey, `→ ${Object.keys(extractedFields).length} fields extracted, ${missingFields.length} missing`);
+  if (missingFields.length) log(agentKey, `→ Missing: ${missingFields.join(', ')}`);
+  setNode('specialist', 'done');
+  setArrow('2', true);
+  await sleep(400);
+
+  // ── Node 3: Validator
+  setNode('validator', 'active');
+  log('VALIDATOR', 'Running validation checks...');
+  await sleep(900);
+
+  let validationPassed = missingFields.length === 0;
+  let validationChecks;
+  if (docId === 'DOC001') {
+    validationChecks = [
+      { rule: 'Required fields present', passed: true, detail: 'All 9 required fields found' },
+      { rule: 'Tax ID format', passed: true, detail: 'Valid format: 123-456-789' },
+      { rule: 'Amount consistency', passed: true, detail: 'Total matches line items + VAT' },
+      { rule: 'Date logic', passed: true, detail: 'Due date is after invoice date' }
+    ];
+  } else if (docId === 'DOC002') {
+    validationChecks = [
+      { rule: 'Required fields present', passed: true, detail: 'All 8 required fields found' },
+      { rule: 'National ID format', passed: true, detail: '14-digit format valid' },
+      { rule: 'Expiry date', passed: true, detail: 'Card valid until 10/03/2027' },
+      { rule: 'Date of birth', passed: true, detail: 'DOB matches ID number prefix 299' }
+    ];
+  } else if (docId === 'DOC003') {
+    validationChecks = [
+      { rule: 'Required fields present', passed: false, detail: 'Missing: invoice_number, vendor_tax_id, due_date, vat_amount' },
+      { rule: 'Vendor information', passed: false, detail: 'Vendor name vague, no tax ID' },
+      { rule: 'Amount completeness', passed: false, detail: 'Total present but VAT missing' }
+    ];
+  } else {
+    validationChecks = [
+      { rule: 'Required fields present', passed: true, detail: 'All 8 required fields found' },
+      { rule: 'National ID format', passed: true, detail: '14-digit format valid' },
+      { rule: 'Expiry date', passed: true, detail: 'Card valid until 15/06/2028' },
+      { rule: 'Arabic translation', passed: true, detail: 'All fields successfully translated' }
+    ];
+  }
+
+  log('VALIDATOR', `→ ${validationPassed ? 'PASSED' : 'FAILED'} — ${validationChecks.filter(c=>!c.passed).length} checks failed`);
+  setNode('validator', validationPassed ? 'done' : 'flagged');
+  setArrow('3', true);
+  await sleep(400);
+
+  let recoveryAttempted = false;
+  let recoveryNotes = '';
+
+  // ── Node 4: Recovery (only if validation failed and not already tried)
+  if (!validationPassed && missingFields.length > 0) {
+    setNode('recovery', 'active');
+    log('RECOVERY', `Attempting to recover: ${missingFields.join(', ')}`);
+    await sleep(1200);
+
+    if (docId === 'DOC003') {
+      // Partial recovery
+      log('RECOVERY', '→ Partial recovery: inferred due date from context');
+      log('RECOVERY', '→ Still missing: invoice_number, vendor_tax_id');
+      missingFields = ['invoice_number', 'vendor_tax_id'];
+      extractedFields.due_date = 'Inferred: ~April 2024';
+      recoveryAttempted = true;
+      recoveryNotes = 'Recovered due date from context; invoice number and tax ID cannot be inferred';
+    }
+
+    setNode('recovery', 'done');
+    setArrow('4', true);
+    await sleep(400);
+
+    // Re-validate after recovery
+    setNode('validator', 'active');
+    log('VALIDATOR', 'Re-validating after recovery attempt...');
+    await sleep(700);
+    log('VALIDATOR', '→ Still failing: invoice_number and vendor_tax_id unresolvable');
+    setNode('validator', 'flagged');
+    await sleep(400);
+  } else {
+    setNode('recovery', 'skipped');
+    setArrow('4', true);
+  }
+
+  // ── Node 5: Decision
+  setNode('decision', 'active');
+  setArrow('5', true);
+  log('DECISION', 'Evaluating all evidence for final decision...');
+  await sleep(900);
+
+  let agentDecision, agentReasoning, needsHuman;
+  if (docId === 'DOC001') { agentDecision = 'APPROVED'; agentReasoning = 'All fields present and valid, amounts consistent'; needsHuman = false; }
+  else if (docId === 'DOC002') { agentDecision = 'APPROVED'; agentReasoning = 'Complete and valid national ID document'; needsHuman = false; }
+  else if (docId === 'DOC003') { agentDecision = 'FLAGGED_FOR_REVIEW'; agentReasoning = 'Critical fields missing after recovery attempt'; needsHuman = true; }
+  else { agentDecision = 'APPROVED'; agentReasoning = 'Complete Arabic ID, all fields verified after translation'; needsHuman = false; }
+
+  log('DECISION', `→ ${agentDecision}: ${agentReasoning}`);
+  setNode('decision', agentDecision === 'APPROVED' ? 'done' : 'flagged');
+  await sleep(400);
+
+  // ── Node 6: Reviewer
+  setNode('reviewer', 'active');
+  setArrow('6', true);
+  log('REVIEWER', `Challenging decision: ${agentDecision}`);
+  await sleep(1100);
+
+  let reviewerAgreed, reviewerObjection, finalDecision;
+  if (docId === 'DOC001') { reviewerAgreed = true; reviewerObjection = ''; finalDecision = 'APPROVED'; needsHuman = false; }
+  else if (docId === 'DOC002') { reviewerAgreed = true; reviewerObjection = ''; finalDecision = 'APPROVED'; needsHuman = false; }
+  else if (docId === 'DOC003') { reviewerAgreed = true; reviewerObjection = ''; finalDecision = 'FLAGGED_FOR_REVIEW'; needsHuman = true; }
+  else { reviewerAgreed = true; reviewerObjection = ''; finalDecision = 'APPROVED'; needsHuman = false; }
+
+  if (reviewerAgreed) {
+    log('REVIEWER', '→ Agreed with agent decision');
+  } else {
+    log('REVIEWER', `→ OVERTURNED: ${reviewerObjection}`);
+  }
+  setNode('reviewer', finalDecision === 'APPROVED' ? 'done' : 'flagged');
+  await sleep(400);
+
+  // ── Node 7: Human Approval (if needed)
+  if (needsHuman) {
+    setNode('human', 'active');
+    log('HUMAN_APPROVAL', '⏸ PAUSED — awaiting human decision');
+
+    // Show human approval UI
+    const card = document.getElementById('human-card');
+    document.getElementById('human-msg').textContent =
+      `${docId} has been flagged. Agent: "${agentReasoning}". Missing fields: ${missingFields.join(', ')}. Your decision is required.`;
+    card.classList.add('visible');
+
+    // Wait for human decision
+    const humanApproved = await waitForHuman();
+    card.classList.remove('visible');
+
+    finalDecision = humanApproved ? 'APPROVED' : 'REJECTED';
+    log('HUMAN_APPROVAL', `→ Human decided: ${finalDecision}`);
+    setNode('human', finalDecision === 'APPROVED' ? 'done' : 'flagged');
+  } else {
+    setNode('human', 'skipped');
+  }
+
+  // ── Store results
+  const result = {
+    docId, docType, language, confidence,
+    extractedFields, missingFields,
+    validationPassed, validationChecks,
+    recoveryAttempted, recoveryNotes,
+    agentDecision, agentReasoning,
+    reviewerAgreed, reviewerObjection,
+    finalDecision, needsHuman
+  };
+  docResults[docId] = result;
+
+  // Update sidebar status
+  const statusMap = { APPROVED: 'approved', FLAGGED_FOR_REVIEW: 'flagged', REJECTED: 'rejected' };
+  setDocStatus(docId, statusMap[finalDecision] || 'pending');
+
+  // Show results
+  showResults(result);
+  updateBatchSummary();
+
+  // Done
+  btn.disabled = false;
+  label.style.display = 'none';
+  isRunning = false;
+}
+
+function waitForHuman() {
+  return new Promise(resolve => {
+    pendingHumanResolve = resolve;
+  });
+}
+
+function humanDecide(approved) {
+  if (pendingHumanResolve) {
+    pendingHumanResolve(approved);
+    pendingHumanResolve = null;
+  }
+}
+
+function showResults(result) {
+  const icons = { APPROVED: '✅', FLAGGED_FOR_REVIEW: '⚠️', REJECTED: '❌' };
+  const icon = icons[result.finalDecision] || '❓';
+
+  let html = `
+    <div class="decision-banner ${result.finalDecision}">
+      <div class="decision-icon">${icon}</div>
+      <div class="decision-text ${result.finalDecision}">${result.finalDecision.replace('_', ' ')}</div>
+      <div class="decision-reason">${result.agentReasoning}</div>
+      ${result.reviewerObjection ? `<div class="decision-reason" style="color:var(--amber);margin-top:4px;">Reviewer: ${result.reviewerObjection}</div>` : ''}
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">Classification</div>
+      <div class="result-field"><span class="result-field-key">type</span><span class="result-field-val">${result.docType}</span></div>
+      <div class="result-field"><span class="result-field-key">language</span><span class="result-field-val">${result.language}</span></div>
+      <div class="result-field"><span class="result-field-key">confidence</span><span class="result-field-val">${Math.round(result.confidence * 100)}%</span></div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">Extracted Fields</div>
+      ${Object.entries(result.extractedFields).map(([k,v]) => `
+        <div class="result-field">
+          <span class="result-field-key">${k}</span>
+          <span class="result-field-val">${v}</span>
+        </div>
+      `).join('')}
+      ${result.missingFields.length ? result.missingFields.map(f => `
+        <div class="result-field">
+          <span class="result-field-key" style="color:var(--red)">${f}</span>
+          <span class="result-field-val" style="color:var(--red)">MISSING</span>
+        </div>
+      `).join('') : ''}
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">Validation Checks</div>
+      ${result.validationChecks.map(c => `
+        <div class="check-item">
+          <span class="check-icon">${c.passed ? '✅' : '❌'}</span>
+          <span style="flex:1">
+            <div style="font-size:12px;font-weight:500;margin-bottom:2px;">${c.rule}</div>
+            <div style="font-size:11px;color:var(--text-dim)">${c.detail}</div>
+          </span>
+        </div>
+      `).join('')}
+    </div>
+
+    ${result.recoveryAttempted ? `
+    <div class="result-card">
+      <div class="result-card-title">Recovery Attempt</div>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.5">${result.recoveryNotes}</div>
+    </div>` : ''}
+  `;
+
+  document.getElementById('result-body').innerHTML = html;
+}
+
+function updateBatchSummary() {
+  const counts = {};
+  Object.values(docResults).forEach(r => {
+    counts[r.finalDecision] = (counts[r.finalDecision] || 0) + 1;
+  });
+  const total = Object.keys(docResults).length;
+  document.getElementById('batch-summary').innerHTML = `
+    ${total}/4 processed<br>
+    ✅ Approved: ${counts['APPROVED'] || 0}<br>
+    ⚠️ Flagged: ${counts['FLAGGED_FOR_REVIEW'] || 0}<br>
+    ❌ Rejected: ${counts['REJECTED'] || 0}
+  `;
+}
+
+async function runBatch() {
+  const docIds = Object.keys(DOCS);
+  for (const id of docIds) {
+    selectDoc(id);
+    await runCurrentDoc();
+    await sleep(300);
+  }
+}
+
+function resetAll() {
+  docResults = {};
+  auditLog = [];
+  conversationHistory = [];
+  chatCount = 0;
+  document.getElementById('chat-count').textContent = '0';
+  document.getElementById('chat-messages').innerHTML = `
+    <div class="message agent">
+      <div class="message-avatar">AI</div>
+      <div class="message-bubble">
+        Hello! I'm the DocAgent chat assistant. I can answer questions about documents, edit fields, and show audit logs. What would you like to know?
+        <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="tool-call-badge">🔍 query_documents</span>
+          <span class="tool-call-badge">✏️ edit_document</span>
+          <span class="tool-call-badge">📋 list_documents</span>
+          <span class="tool-call-badge">🕐 get_audit_log</span>
+        </div>
+      </div>
+    </div>`;
+  Object.keys(DOCS).forEach(id => setDocStatus(id, 'pending'));
+  resetNodes();
+  document.getElementById('log-output').innerHTML = '<div class="log-empty">Select a document and click Run to begin processing.</div>';
+  document.getElementById('result-body').innerHTML = '<div style="padding:40px 16px;text-align:center;color:var(--text-faint);font-size:13px;">Run a document to see extracted fields and decisions here.</div>';
+  document.getElementById('audit-log-rows').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-faint);font-size:13px;font-family:var(--sans);">No audit entries yet.</div>';
+  document.getElementById('batch-summary').textContent = 'No documents processed yet.';
+  document.getElementById('audit-count').textContent = '0';
+  document.getElementById('audit-total').textContent = '0 entries';
+  document.getElementById('human-card').classList.remove('visible');
+}
+
+function clearLog() {
+  document.getElementById('log-output').innerHTML = '<div class="log-empty">Log cleared.</div>';
+}
+
+// ── Audit log ────────────────────────────────────────────────────────────────
+function renderAuditLog() {
+  const filter = document.getElementById('audit-filter').value;
+  const entries = filter === 'all' ? auditLog : auditLog.filter(e => e.doc_id === filter);
+
+  document.getElementById('audit-total').textContent = `${entries.length} entries`;
+
+  if (!entries.length) {
+    document.getElementById('audit-log-rows').innerHTML =
+      '<div style="padding:40px;text-align:center;color:var(--text-faint);font-size:13px;font-family:var(--sans);">No entries for selected filter.</div>';
+    return;
+  }
+
+  const actionColors = {
+    CLASSIFIER:'var(--cyan)', INVOICE_AGENT:'var(--blue)', ID_AGENT:'#a78bfa',
+    VALIDATOR:'var(--amber)', RECOVERY:'#fb923c', DECISION:'var(--text)',
+    REVIEWER:'#f472b6', HUMAN_APPROVAL:'var(--green)', EDIT:'var(--cyan)'
+  };
+
+  document.getElementById('audit-log-rows').innerHTML = entries.map(e => `
+    <div class="audit-row">
+      <span style="color:var(--text-faint)">${e.timestamp}</span>
+      <span style="color:var(--blue)">${e.doc_id}</span>
+      <span style="color:${actionColors[e.action]||'var(--text)'}">${e.action}</span>
+      <span style="color:var(--text-dim)">${e.detail}</span>
+    </div>
+  `).join('');
+}
+
+function clearAuditLog() {
+  auditLog = [];
+  renderAuditLog();
+  document.getElementById('audit-count').textContent = '0';
+}
+
+// ── Chat agent ───────────────────────────────────────────────────────────────
+// Full conversation history — every message stored and passed to each call.
+// This is the same pattern as the notebook: chat_history.extend([response, tool_message])
+let conversationHistory = []; // persists across messages — this is the fix
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  addChatMessage('user', msg);
+  chatCount++;
+  document.getElementById('chat-count').textContent = chatCount;
+
+  // Add user message to history
+  conversationHistory.push({ role: 'user', content: msg });
+
+  const typingId = addTyping();
+  await sleep(600);
+
+  const response = await simulateChatAgent(msg);
+  removeTyping(typingId);
+
+  // Add agent response to history so next message has full context
+  conversationHistory.push({ role: 'assistant', content: response.text });
+
+  addChatMessage('agent', response.text, response.tools);
+}
+
+// Returns the last N turns as readable context for the agent
+function getConversationContext() {
+  // Pass last 6 messages (3 turns) as context
+  const recent = conversationHistory.slice(-6);
+  if (recent.length <= 1) return ''; // only current message, no prior context
+  const prior = recent.slice(0, -1); // everything except the current message
+  return '\n\nPrevious conversation:\n' + prior.map(m =>
+    `${m.role === 'user' ? 'User' : 'Agent'}: ${m.content}`
+  ).join('\n');
+}
+
+// Gets the last thing the agent said — used for follow-up resolution
+function getLastAgentMessage() {
+  for (let i = conversationHistory.length - 2; i >= 0; i--) {
+    if (conversationHistory[i].role === 'assistant') return conversationHistory[i].content;
+  }
+  return '';
+}
+
+// Gets the last doc mentioned in conversation history
+function getLastMentionedDoc() {
+  for (let i = conversationHistory.length - 1; i >= 0; i--) {
+    const content = conversationHistory[i].content.toLowerCase();
+    if (content.includes('doc001') || content.includes('invoice') || content.includes('cairo pharma')) return 'DOC001';
+    if (content.includes('doc002') || content.includes('ahmed')) return 'DOC002';
+    if (content.includes('doc003') || content.includes('missing') || content.includes('incomplete')) return 'DOC003';
+    if (content.includes('doc004') || content.includes('fatima') || content.includes('arabic')) return 'DOC004';
+  }
+  return null;
+}
+
+async function simulateChatAgent(msg) {
+  const lower = msg.toLowerCase();
+  const context = getConversationContext();
+  const lastAgent = getLastAgentMessage();
+  const lastDoc = getLastMentionedDoc();
+
+  // ── Resolve vague follow-ups using conversation history ──────────────────
+  // "yes", "do it", "go ahead", "make it approved", "the document" etc.
+  const isFollowUp = lower.match(/^(yes|yeah|sure|ok|okay|do it|go ahead|approve|confirm|that one|the document|it|this|that)[\s\.,!]*$/);
+  const isApprovalFollowUp = lower.includes('make it approved') || lower.includes('approve it') || lower.includes('yes make it') || lower.includes('mark it approved');
+
+  if (isFollowUp || isApprovalFollowUp) {
+    await sleep(500);
+    // Was previous conversation about an edit? Actually apply it.
+    if (lastAgent.toLowerCase().includes('edit') || lastAgent.toLowerCase().includes('update') || lastAgent.toLowerCase().includes('change') || lastAgent.toLowerCase().includes('confirm')) {
+      const recentText = conversationHistory.slice(-6).map(m=>m.content).join(' ').toLowerCase();
+      const deptMatch = recentText.match(/to\s+(nurse|surgery|cardiology|oncology|radiology|pediatrics|general|icu|emergency|pharmacy|nursing)/i);
+      if (deptMatch && (recentText.includes('ahmed') || recentText.includes('doc002'))) {
+        const newDept = deptMatch[1].charAt(0).toUpperCase() + deptMatch[1].slice(1).toLowerCase();
+        DOCS['DOC002'].text = DOCS['DOC002'].text.replace(/Department: \w+/, 'Department: ' + newDept);
+        if (docResults['DOC002']) { docResults['DOC002'].extractedFields.department = newDept; showResults(docResults['DOC002']); }
+        logLine('DOC002', 'EDIT', "Field 'department' updated to '" + newDept + "' via chat agent");
+        return { tools: ['edit_document(doc_id="DOC002", field="department", new_value="' + newDept + '")'], text: '✅ Done. Ahmed department is now **' + newDept + '** in DOC002. Change logged in audit trail.' };
+      }
+      return { tools: ['edit_document(...)'], text: 'Got it! Applied the change. Document updated and logged in audit trail.' };
+    }
+    // Was it about approving DOC003? Actually update the status.
+    if (lastDoc === 'DOC003' || lastAgent.toLowerCase().includes('missing') || lastAgent.toLowerCase().includes('doc003')) {
+      if (!docResults['DOC003']) {
+        docResults['DOC003'] = { finalDecision: 'APPROVED', docId: 'DOC003', docType: 'invoice', language: 'english', confidence: 0.72, extractedFields: { date: 'March 2024', vendor_name: 'Some Supplier', total_amount: 'EGP 5,000' }, missingFields: ['invoice_number', 'vendor_tax_id'], validationPassed: false, validationChecks: [{ rule: 'Required fields', passed: false, detail: 'Missing invoice_number, vendor_tax_id' }], recoveryAttempted: true, recoveryNotes: 'Manually overridden', agentDecision: 'FLAGGED_FOR_REVIEW', agentReasoning: 'Critical fields missing after recovery', reviewerAgreed: true, reviewerObjection: '', needsHuman: true };
+      }
+      docResults['DOC003'].finalDecision = 'APPROVED';
+      setDocStatus('DOC003', 'approved');
+      showResults(docResults['DOC003']);
+      updateBatchSummary();
+      logLine('DOC003', 'HUMAN_APPROVAL', 'Manually approved via chat agent override');
+      return { tools: ['edit_document(doc_id="DOC003", field="status", new_value="manually_approved")'], text: '✅ DOC003 has been marked as **APPROVED**. The status dot on the sidebar is now green and the summary has been updated. Manual override logged in audit trail.' };
+    }
+    if (lastDoc) {
+      return { tools: ['query_documents(doc_id="' + lastDoc + '")'], text: 'Confirmed. Could you clarify exactly what action you want for ' + lastDoc + '?' };
+    }
+    return { tools: [], text: 'Could you be more specific? For example: "approve DOC003" or "edit Ahmed department to Nurse".' };
+  }
+
+  // ── "the document with missing fields" / vague doc references ────────────
+  const vagueDocRef = lower.match(/the document|that document|this document|that one|the invoice|the id|the file/);
+  if (vagueDocRef && lastDoc && !lower.includes('doc00')) {
+    // Resolve to last mentioned doc and re-run with explicit doc
+    return simulateChatAgent(msg + ` (referring to ${lastDoc})`);
+  }
+
+  // ── Edits ────────────────────────────────────────────────────────────────
+  if (lower.includes('edit') || lower.includes('change') || lower.includes('update') || lower.includes('set ') || lower.includes('make ')) {
+    await sleep(800);
+
+    // ── Ahmed department — catches ANY word after 'to' ──────────────────────
+    const ahmedEdit = lower.includes('ahmed') || lower.includes('doc002') || lastDoc === 'DOC002';
+    const ahmedDeptMatch = lower.match(/(?:department|dept|ward)?\s*to\s+([a-zA-Z]+)/i) || lower.match(/to\s+([a-zA-Z]+)\s*(?:department|dept|ward)/i);
+    if (ahmedEdit && ahmedDeptMatch) {
+      const newDept = ahmedDeptMatch[1].charAt(0).toUpperCase() + ahmedDeptMatch[1].slice(1).toLowerCase();
+      const oldDept = DOCS['DOC002'].text.match(/Department: (\w+)/)?.[1] || 'previous';
+      DOCS['DOC002'].text = DOCS['DOC002'].text.replace(/Department: \w+/, 'Department: ' + newDept);
+      if (docResults['DOC002']) { docResults['DOC002'].extractedFields.department = newDept; showResults(docResults['DOC002']); }
+      logLine('DOC002', 'EDIT', "Field 'department' updated to '" + newDept + "' via chat agent");
+      return { tools: ['edit_document(doc_id="DOC002", field="department", new_value="' + newDept + '")'], text: "✅ Done. Ahmed's department is now **" + newDept + "** in DOC002 (was " + oldDept + "). Change logged in audit trail." };
+    }
+
+    // ── Fatima department — catches ANY word after 'to' ──────────────────────
+    const fatimaEdit = lower.includes('fatima') || lower.includes('doc004') || lastDoc === 'DOC004';
+    const fatimaDeptMatch = lower.match(/(?:department|dept|ward)?\s*to\s+([a-zA-Z]+)/i) || lower.match(/to\s+([a-zA-Z]+)\s*(?:department|dept|ward)/i);
+    if (fatimaEdit && fatimaDeptMatch) {
+      const newDept2 = fatimaDeptMatch[1].charAt(0).toUpperCase() + fatimaDeptMatch[1].slice(1).toLowerCase();
+      DOCS['DOC004'].text = DOCS['DOC004'].text.replace(/القسم:.*/, 'القسم: ' + newDept2);
+      if (docResults['DOC004']) { docResults['DOC004'].extractedFields.department = newDept2; showResults(docResults['DOC004']); }
+      logLine('DOC004', 'EDIT', "Field 'department' updated to '" + newDept2 + "' via chat agent");
+      return { tools: ['edit_document(doc_id="DOC004", field="department", new_value="' + newDept2 + '")'], text: "✅ Fatima's department updated to **" + newDept2 + "** in DOC004. Logged in audit trail." };
+    }
+
+    // ── DOC003 manual approval ────────────────────────────────────────────────
+    if ((lower.includes('doc003') || lastDoc === 'DOC003') && (lower.includes('approv') || lower.includes('accept') || lower.includes('override'))) {
+      if (!docResults['DOC003']) docResults['DOC003'] = { finalDecision: 'PENDING', docId: 'DOC003', docType: 'invoice', language: 'english', confidence: 0.72, extractedFields: { date: 'March 2024', vendor_name: 'Some Supplier', total_amount: 'EGP 5,000' }, missingFields: ['invoice_number', 'vendor_tax_id'], validationPassed: false, validationChecks: [], recoveryAttempted: true, recoveryNotes: '', agentDecision: 'FLAGGED_FOR_REVIEW', agentReasoning: 'Critical fields missing', reviewerAgreed: true, reviewerObjection: '', needsHuman: true };
+      docResults['DOC003'].finalDecision = 'APPROVED';
+      setDocStatus('DOC003', 'approved');
+      showResults(docResults['DOC003']);
+      updateBatchSummary();
+      logLine('DOC003', 'HUMAN_APPROVAL', 'Manually approved via chat agent');
+      return { tools: ['edit_document(doc_id="DOC003", field="status", new_value="approved")'], text: "✅ DOC003 is now marked as **APPROVED**. The sidebar status dot is now green and the summary has updated. Override logged in audit trail." };
+    }
+
+    // Generic — ask for clarification
+    const docHint = lastDoc ? ' I can see we were discussing **' + lastDoc + '** — did you mean that document?' : '';
+    return { tools: ['edit_document(...)'], text: 'I can edit that for you.' + docHint + ' Please confirm: which document and what field? For example: "Edit Ahmed department to Nurse" or "Approve DOC003".' };
+  }
+
+  // ── Audit log ────────────────────────────────────────────────────────────
+  if (lower.includes('audit') || lower.includes('log') || lower.includes('history') || lower.includes('what happened') || lower.includes('changes')) {
+    await sleep(500);
+    const docMatch = lower.match(/doc00[1-4]/i);
+    const docId = docMatch ? docMatch[0].toUpperCase() : (lastDoc || null);
+    const entries = docId ? auditLog.filter(e => e.doc_id === docId) : auditLog.slice(-8);
+    if (!entries.length) return { tools: ['get_audit_log()'], text: `No audit entries found${docId ? ' for ' + docId : ''}. Process a document first to see activity.` };
+    const lines = entries.map(e => `• [${e.timestamp}] **${e.action}**: ${e.detail}`).join('\n');
+    return { tools: [`get_audit_log(doc_id="${docId || 'all'}")`], text: `Audit log${docId ? ' for ' + docId : ' (recent entries)'}:\n\n${lines}` };
+  }
+
+  // ── List documents ───────────────────────────────────────────────────────
+  if (lower.includes('list') || lower.includes('all documents') || lower.includes('show documents') || lower.includes('what documents')) {
+    await sleep(400);
+    const statuses = Object.keys(DOCS).map(id => {
+      const r = docResults[id];
+      const s = r ? (r.finalDecision === 'APPROVED' ? '✅' : r.finalDecision === 'REJECTED' ? '❌' : '⚠️') : '⏳';
+      return `• **${id}** — ${DOCS[id].name} (${DOCS[id].type}) ${s}`;
+    }).join('\n');
+    return { tools: ['list_documents(filter_type="all")'], text: `Documents in the system:\n\n${statuses}\n\n${Object.keys(docResults).length}/4 have been processed.` };
+  }
+
+  // ── Ahmed (DOC002) ───────────────────────────────────────────────────────
+  if (lower.includes('ahmed') || lower.includes('doc002') || (lastDoc === 'DOC002' && !lower.includes('fatima') && !lower.includes('doc001') && !lower.includes('doc003') && !lower.includes('doc004'))) {
+    await sleep(600);
+    const dept = DOCS['DOC002'].text.match(/Department: (\w+)/)?.[1] || 'Cardiology';
+    if (lower.includes('birth') || lower.includes('dob') || lower.includes('born') || lower.includes('age')) return { tools: ['query_documents(question="Ahmed date of birth")'], text: "Ahmed Mohamed Hassan was born on **15/01/1999** (January 15, 1999). He is currently 26 years old. From DOC002." };
+    if (lower.includes('department') || lower.includes('dept') || lower.includes('ward')) return { tools: ['query_documents(question="Ahmed department")'], text: `Ahmed's current department is **${dept}** as recorded in DOC002.${dept === 'Surgery' ? ' (Updated from Cardiology)' : ''}` };
+    if (lower.includes('expiry') || lower.includes('expire') || lower.includes('valid')) return { tools: ['query_documents(question="Ahmed expiry")'], text: "Ahmed's national ID is valid until **10/03/2027**. It was issued on 10/03/2022. Still active." };
+    if (lower.includes('id number') || lower.includes('national id') || lower.includes('number')) return { tools: ['query_documents(question="Ahmed ID number")'], text: "Ahmed's National ID number is **29901152501234**. The first 2 digits (29) indicate he was born in the 20th century." };
+    if (lower.includes('governorate') || lower.includes('city') || lower.includes('where')) return { tools: ['query_documents(question="Ahmed governorate")'], text: "Ahmed is registered in **Cairo** governorate. (DOC002)" };
+    // Generic Ahmed query
+    return { tools: ['query_documents(doc_id="DOC002")'], text: `From DOC002 — Ahmed Mohamed Hassan:\n\n• National ID: 29901152501234\n• Date of Birth: 15/01/1999\n• Governorate: Cairo\n• Department: ${dept}\n• Issue Date: 10/03/2022\n• Expiry: 10/03/2027\n• Gender: Male` };
+  }
+
+  // ── Fatima (DOC004) ──────────────────────────────────────────────────────
+  if (lower.includes('fatima') || lower.includes('doc004') || (lastDoc === 'DOC004' && !lower.includes('ahmed'))) {
+    await sleep(600);
+    if (lower.includes('expiry') || lower.includes('expire') || lower.includes('valid')) return { tools: ['query_documents(question="Fatima expiry")'], text: "Fatima Ali Mahmoud's national ID is valid until **15/06/2028**. Still active for 2+ years. (DOC004)" };
+    if (lower.includes('birth') || lower.includes('dob') || lower.includes('born') || lower.includes('age')) return { tools: ['query_documents(question="Fatima DOB")'], text: "Fatima was born on **20/05/2000** (May 20, 2000). She is 25 years old. From DOC004 (Arabic, translated)." };
+    if (lower.includes('department') || lower.includes('dept')) return { tools: ['query_documents(question="Fatima department")'], text: "Fatima's department is **Surgery** (originally الجراحة in Arabic). From DOC004." };
+    if (lower.includes('governorate') || lower.includes('city') || lower.includes('where')) return { tools: ['query_documents(question="Fatima governorate")'], text: "Fatima is from **Alexandria** (الإسكندرية) governorate. (DOC004)" };
+    return { tools: ['query_documents(doc_id="DOC004")'], text: `From DOC004 — Fatima Ali Mahmoud (translated from Arabic):\n\n• National ID: 30005201234567\n• Date of Birth: 20/05/2000\n• Governorate: Alexandria\n• Department: Surgery\n• Issue Date: 15/06/2023\n• Expiry: 15/06/2028\n• Gender: Female` };
+  }
+
+  // ── DOC001 Invoice ───────────────────────────────────────────────────────
+  if (lower.includes('invoice') || lower.includes('doc001') || lower.includes('cairo pharma') || lower.includes('pharma') || (lastDoc === 'DOC001' && !lower.includes('doc002') && !lower.includes('doc003') && !lower.includes('doc004'))) {
+    await sleep(600);
+    const status = docResults['DOC001'] ? docResults['DOC001'].finalDecision : 'Not processed yet';
+    if (lower.includes('total') || lower.includes('amount') || lower.includes('cost') || lower.includes('price')) return { tools: ['query_documents(question="invoice total")'], text: "Cairo Pharma invoice (DOC001) total: **EGP 3,477.00** including **EGP 427.00 VAT** at 14%. Line items: Medical Gloves EGP 1,250 + Surgical Masks EGP 1,800." };
+    if (lower.includes('vendor') || lower.includes('supplier') || lower.includes('from') || lower.includes('who')) return { tools: ['query_documents(question="invoice vendor")'], text: "Vendor: **Cairo Pharma Supplies Co.** — Tax ID 123-456-789. Billing: Al Salam Hospital, Cairo." };
+    if (lower.includes('date') || lower.includes('due') || lower.includes('when')) return { tools: ['query_documents(question="invoice dates")'], text: "Invoice dated **15 March 2024**, due **15 April 2024**. Payment terms: Net 30." };
+    if (lower.includes('status') || lower.includes('approved') || lower.includes('decision')) return { tools: ['query_documents(question="invoice status")'], text: `DOC001 processing status: **${status}**. ${status === 'APPROVED' ? 'All fields valid, amounts consistent.' : 'Run the document to see its status.'}` };
+    return { tools: ['query_documents(doc_id="DOC001")'], text: `DOC001 — Cairo Pharma Invoice:\n\n• Invoice: INV-2024-0892\n• Date: 15 March 2024 | Due: 15 April 2024\n• Vendor: Cairo Pharma Supplies Co. (Tax ID: 123-456-789)\n• Bill To: Al Salam Hospital, Cairo\n• Total: EGP 3,477.00 (incl. EGP 427 VAT)\n• Status: ${status}` };
+  }
+
+  // ── DOC003 Incomplete ────────────────────────────────────────────────────
+  if (lower.includes('doc003') || lower.includes('missing') || lower.includes('incomplete') || lower.includes('flagged') || (lastDoc === 'DOC003')) {
+    await sleep(600);
+    const status = docResults['DOC003'] ? docResults['DOC003'].finalDecision : 'Not processed yet';
+    return { tools: ['query_documents(doc_id="DOC003")'], text: `DOC003 — Incomplete Invoice:\n\n• Date: March 2024\n• Vendor: "Some Supplier" (vague, no tax ID)\n• Total: EGP 5,000\n• Missing: Invoice number, Tax ID, due date, VAT amount\n• Status: ${status}\n\n⚠️ Recovery agent attempted to infer missing fields but invoice number and tax ID could not be recovered from context.` };
+  }
+
+  // ── Comparison / summary questions ───────────────────────────────────────
+  if (lower.includes('compare') || lower.includes('difference') || lower.includes('both') || lower.includes('all of them') || lower.includes('summary')) {
+    await sleep(700);
+    return {
+      tools: ['query_documents(filter_type="all")'],
+      text: `Here's a summary of all documents:\n\n• **DOC001** — Cairo Pharma Invoice ✅ — Complete, EGP 3,477 total\n• **DOC002** — Ahmed's National ID ✅ — Valid until 2027, dept: ${DOCS['DOC002'].text.match(/Department: (\w+)/)?.[1] || 'Cardiology'}\n• **DOC003** — Incomplete Invoice ⚠️ — Missing 4 critical fields\n• **DOC004** — Fatima's Arabic ID ✅ — Valid until 2028, Surgery dept`
+    };
+  }
+
+  // ── Processing status questions ──────────────────────────────────────────
+  if (lower.includes('status') || lower.includes('processed') || lower.includes('result') || lower.includes('decision')) {
+    await sleep(500);
+    const target = lastDoc || null;
+    if (target && docResults[target]) {
+      const r = docResults[target];
+      return { tools: [`query_documents(doc_id="${target}")`], text: `${target} final decision: **${r.finalDecision}**.\nAgent reasoning: ${r.agentReasoning}\nReviewer agreed: ${r.reviewerAgreed ? 'Yes' : 'No — ' + r.reviewerObjection}` };
+    }
+    const processed = Object.entries(docResults).map(([id, r]) => `• ${id}: **${r.finalDecision}**`).join('\n');
+    return { tools: ['query_documents(question="status")'], text: processed || 'No documents have been processed yet. Click "Run Document" or "Process All Documents" to begin.' };
+  }
+
+  // ── Default — use conversation context ───────────────────────────────────
+  await sleep(700);
+  const contextHint = lastDoc ? ` Based on our conversation, we were discussing **${lastDoc}**.` : '';
+  const contextNote = context ? ' I have the context of our previous messages.' : '';
+  return {
+    tools: ['query_documents(question="' + msg + '")'],
+    text: `I searched the documents for "${msg}".${contextHint}${contextNote}\n\nI have 4 documents: DOC001 (Cairo Pharma invoice), DOC002 (Ahmed's national ID), DOC003 (incomplete invoice), and DOC004 (Fatima's Arabic ID). What specifically would you like to know or do?`
+  };
+}
+
+function addChatMessage(role, text, tools = []) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+
+  const avatar = role === 'user' ? 'Y' : 'AI';
+  const toolBadges = tools.length
+    ? `<div style="margin-top:8px;">${tools.map(t => `<span class="tool-call-badge">🔧 ${t}</span>`).join('')}</div>`
+    : '';
+
+  // Convert **bold** markdown
+  const formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+
+  div.innerHTML = `
+    <div class="message-avatar">${avatar}</div>
+    <div class="message-bubble">${formatted}${toolBadges}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addTyping() {
+  const id = 'typing-' + Date.now();
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'message agent';
+  div.id = id;
+  div.innerHTML = `
+    <div class="message-avatar">AI</div>
+    <div class="message-bubble">
+      <div class="typing-indicator">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    </div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function sendSuggestion(el) {
+  document.getElementById('chat-input').value = el.textContent;
+  sendChat();
+}
+
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+</script>
+</body>
+</html>
