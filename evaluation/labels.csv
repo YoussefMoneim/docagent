@@ -1,0 +1,31 @@
+lang,label,expected
+en,Invoice ID,number
+en,Document ref,number
+en,Issued on,date
+en,Date of issue,date
+en,Sold by,supplier
+en,Supplier nam,supplier
+en,Net before VAT,subtotal
+en,Sub-total,subtotal
+en,VAT amnt,vat
+en,Tax charged,vat
+en,Grand totl,total
+en,Amount payable,total
+en,Purchase order,unknown
+en,Customer name,unknown
+en,Tax registration ID,unknown
+ar,رقم فاتورة,number
+ar,الرقم المرجعي للفاتورة,number
+ar,تاريخ الاصدار,date
+ar,تاريخ إصدار الفاتورة,date
+ar,الشركة الموردة,supplier
+ar,إسم البائع,supplier
+ar,القيمة قبل الضريبة,subtotal
+ar,المجموع دون ضريبة,subtotal
+ar,مبلغ الضريبة,vat
+ar,ضريبة مضافة,vat
+ar,إجمالي المستحق,total
+ar,المبلغ المطلوب سداده,total
+ar,رقم الطلب,unknown
+ar,اسم العميل,unknown
+ar,الرقم الضريبي,unknown

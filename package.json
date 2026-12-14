@@ -1,0 +1,5 @@
+{
+  "devDependencies": {
+    "pyodide": "0.29.3"
+  }
+}

@@ -1,190 +1,66 @@
-# DocTriage — Agentic Document Processing System
+# DocTriage · Bilingual invoice review
 
-> A LangGraph multi-agent pipeline that classifies, extracts, validates, and makes routing decisions on documents — with human-in-the-loop approval, automatic recovery, and a tool-calling chat interface.
+[**Open the live demo**](https://youssefmoneim.github.io/docagent/) · [Model comparison](evaluation/README.md) · [CI and Docker checks](https://github.com/YoussefMoneim/docagent/actions/workflows/doctriage.yml)
 
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![LangGraph](https://img.shields.io/badge/LangGraph-StateGraph-1A1A2E)](https://github.com/langchain-ai/langgraph)
-[![OpenAI](https://img.shields.io/badge/GPT--4o-OpenAI-412991?logo=openai&logoColor=white)](https://openai.com)
-[![JavaScript](https://img.shields.io/badge/Frontend-Vanilla_JS-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+**Try it:** Change the last amount in the Arabic sample from `٨٦٠٫٠٠` to `٨٤٠٫٠٠`. Run checks again. The workflow now allows a reviewer to approve it. Try the misspelled label to see a recovery pass, or remove the invoice number to see why a retry cannot fill in missing evidence.
 
-## The Problem
+![Arabic invoice with a mismatched total](qa/review.png)
 
-Document processing in medical and enterprise organisations — especially in the MENA region — involves thousands of invoices, national IDs, and contracts daily, in Arabic and English. Manual triage doesn't scale. A single-LLM call doesn't give you auditability, recovery, or human oversight.
+## What runs where
 
-DocTriage is a proper multi-agent system with routing logic, retry loops, adversarial review, and a full audit trail.
+- **Public demo:** Python runs in your browser via [Pyodide](https://github.com/pyodide/pyodide/tree/0.29.3) (MPL-2.0). No login or model downloads; the first load fetches the Python runtime. Approval is a one-tab simulation. The browser uses the same [validation and recovery functions](app/core.py) as the server, with a lightweight driver instead of LangGraph.
+- **Docker API:** FastAPI, LangGraph, single-use review decisions and live API docs. GitHub Actions builds and smoke-tests this container before publishing the browser app. GitHub Pages does **not** host the API.
+- **Local LLM experiment:** Qwen3-0.6B classified 24/30 synthetic field labels correctly versus 16/30 for the default classifier. But it made four wrong suggestions versus one. That is why suggestions require human confirmation. These are label-level results, not invoice accuracy. [Read the mistakes, raw results and setup instructions](evaluation/README.md).
 
-## Architecture
+## Run locally
 
-This is a **LangGraph state machine**, not a prompt chain. Each node is a specialized agent. The graph routes between them based on real state — confidence scores, missing fields, validation results.
-
-```
-                    ┌─────────────┐
-                    │  CLASSIFIER │  Identifies doc type + language
-                    │  (router)   │  Routes on confidence threshold
-                    └──────┬──────┘
-           ┌───────────────┼───────────────┐
-           ▼               ▼               ▼
-   ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-   │INVOICE AGENT │ │  ID AGENT    │ │UNKNOWN AGENT │
-   │Invoice schema│ │EN+AR support │ │→ flag human  │
-   └──────┬───────┘ └──────┬───────┘ └──────┬───────┘
-          └────────┬────────┘               │
-                   ▼                        │
-           ┌──────────────┐                 │
-           │  VALIDATOR   │◄────────┐       │
-           │ Business rules│        │       │
-           └──────┬───────┘        │       │
-                  │                │       │
-          pass?   │ fail + missing?│       │
-                  │                │       │
-           ┌──────┴───────┐ ┌──────┴──────┐│
-           │              │ │RECOVERY AGENT││  ← retries once
-           │              │ │infers fields ││
-           │              │ └─────────────┘│
-           ▼              ▼                │
-    ┌──────────────┐      └────────────────┘
-    │DECISION AGENT│  Weighs all evidence → APPROVE / FLAG / REJECT
-    └──────┬───────┘
-           ▼
-    ┌──────────────┐
-    │   REVIEWER   │  Adversarial agent — challenges every decision
-    └──────┬───────┘
-           │
-     clear?│ flagged?
-           │
-    ┌──────┴───────┐   ┌──────────────────┐
-    │     END      │   │  HUMAN APPROVAL  │  ← graph pauses here
-    └──────────────┘   │  approve/reject  │
-                       └──────────────────┘
+```sh
+docker build -t doctriage:local .
+docker run --rm --name doctriage-demo --memory=512m -p 127.0.0.1:8765:8000 doctriage:local
 ```
 
-## Agents
+Open [the review desk](http://127.0.0.1:8765/) or [API docs](http://127.0.0.1:8765/docs). No keys or hosted inference needed. Use fictional examples only. This is a limited invoice demo, not a payment system, OCR service or tax compliance tool.
 
-| Agent | Pattern | What it does |
-|-------|---------|-------------|
-| Classifier | Routing node | Identifies doc type + language, routes on confidence (<70% → Unknown) |
-| Invoice Specialist | Tool-use | Extracts 9 invoice fields using invoice-specific schema |
-| ID Specialist | Tool-use | Extracts 8 ID fields, handles Arabic + English natively |
-| Unknown Handler | Passthrough | Flags unidentifiable docs directly to human review |
-| Validator | Rule engine | Runs document-type business rules (14-digit ID check, VAT math, expiry) |
-| Recovery Agent | Retry loop | Infers missing fields from document context — one attempt, then continues |
-| Decision Agent | Evaluator | Synthesizes all evidence into APPROVED / FLAGGED / REJECTED |
-| Reviewer | Adversarial | Independently challenges the Decision Agent — can overturn |
-| Human Approval | HITL pause | `interrupt_before` hook — graph literally pauses for human input |
+## How it works
 
-## State Machine
+The FastAPI app serves its own UI. `POST /triage` executes a [LangGraph workflow](app/workflow.py) adapted from the original notebook. The browser displays actual node updates and server-side graph duration, not a timed animation.
 
-The graph uses LangGraph's `StateGraph` with typed state shared across all agents:
-
-```python
-class DocumentState(TypedDict):
-    # Input
-    doc_id, doc_text, doc_name
-    # Classifier output
-    doc_type, language, confidence
-    # Extraction
-    extracted_fields, missing_fields
-    # Validation
-    validation_passed, validation_checks
-    # Recovery
-    recovery_attempted, recovery_notes
-    # Decision
-    agent_decision, agent_reasoning
-    reviewer_agreed, reviewer_objection, final_decision
-    # Control
-    needs_human, human_approved
+```mermaid
+flowchart LR
+    Classify --> Extract --> Validate
+    Validate -->|Missing field, once| Recover --> Validate
+    Validate --> Route --> Review
 ```
 
-## Batch Results (from executed notebook)
+- **Fast path:** parse a supported invoice heading and one `label: value` per line. Normalize Arabic-Indic digits. Check the date, required fields, invoice number, duplicate labels, positive subtotal, 5% demo VAT and stated total using decimal arithmetic. The displayed calculated total is subtotal plus *stated* VAT. Tax is checked separately.
+- **Recovery:** [a lightweight 1-nearest-neighbour classifier](app/recovery.py) compares unfamiliar labels to a small bilingual example set using cosine similarity of character bigrams and trigrams. Minimum similarity 0.65 and minimum margin 0.12 are heuristics, not calibrated probabilities. Suggestions must come from text in the invoice and require explicit confirmation. The model does not determine whether arithmetic passes. This version does **not** run the notebook’s LLM agents.
+- **Human review:** `POST /review` consumes a single-use run ID. Hard errors block approval on the server. The demo retains only the approval flag and expiry per pending ID for up to ten minutes (512 entries maximum, one worker, reset on restart). It does not persist decisions or documents. No external business action is taken.
+- **Scope:** English or Arabic sample-style text, ISO dates, AED, no thousands separators. Up to 2,000 characters. Not a general-purpose invoice parser. No real-document accuracy claim. [Browser checks and screenshots](qa/report.md).
 
-```
-DOC001  invoice_cairo_pharma.pdf        ✅ APPROVED
-DOC002  national_id_ahmed.jpg           ✅ APPROVED
-DOC003  invoice_missing_fields.pdf      ❌ REJECTED  (recovery attempted, 6 fields unrecoverable)
-DOC004  arabic_id_fatima.jpg            ✅ APPROVED  (Arabic → extracted + translated)
-```
+## Development and verification
 
-## Chat Agent
-
-A separate tool-calling agent lets you query and edit documents in natural language:
-
-```python
-chat_agent("What is Ahmed's date of birth?")
-# → query_documents() → "January 15, 1999, Cairo governorate"
-
-chat_agent("Edit Ahmed's department to Surgery")
-# → list_documents() → edit_document(DOC002, department, Surgery)
-# → "✅ Updated DOC002: 'department' is now 'Surgery'"
-
-chat_agent("Show me the full audit log for DOC002")
-# → get_audit_log(DOC002) → full timestamped trail including the edit
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+ruff check app tests && ruff format --check app tests
+python -m pytest -q
+node --check app/static/demo.js
+python tests/smoke.py  # requires the container above
 ```
 
-**Tools available:** `query_documents`, `edit_document`, `list_documents`, `get_audit_log`
+For local development without Docker: `uvicorn app.main:app --port 8765 --reload`. Runtime and dev dependencies are pinned separately. The [CI workflow](.github/workflows/doctriage.yml) runs lint, tests, a container build and an HTTP smoke test. [Render blueprint](render.yaml) specifies free Docker hosting with `/health` and a CI gate. This separate API host is optional. Only `app/` and runtime dependencies enter the image.
 
-## Document Types Supported
+### Rebuild the browser demo
 
-| Type | Languages | Key Fields |
-|------|-----------|------------|
-| Invoice | English | Invoice #, vendor, VAT, total, due date, payment terms |
-| National ID | English + Arabic | Name, 14-digit Egyptian ID, DOB, governorate, expiry |
-| Contract | English | Parties, reference, dates, governing law |
-
-## Quick Start
-
-```bash
-git clone https://github.com/YoussefMoneim/doctriage.git
-cd doctriage
-
-pip install openai langgraph langchain-core langchain-openai
-
-# Set your API key
-export OPENAI_API_KEY=sk-...
-
-# Open the notebook
-jupyter notebook Agentic_Document_System_v2.ipynb
+```sh
+# Node 22 and the Python environment above
+npm ci --ignore-scripts
+python pages/build.py
+node tests/pages.mjs
+python -m http.server 8080 --bind 127.0.0.1 --directory _site
 ```
 
-Or run the web UI demo locally (no backend needed — calls OpenAI directly via proxy):
+## Original research prototype
 
-```bash
-# Set OPENAI_API_KEY in a .env file, then:
-npm install -g netlify-cli && netlify dev
-# Open http://localhost:8888
-```
-
-## Project Structure
-
-```
-├── Agentic_Document_System_v2.ipynb   # Full LangGraph system (7 agents + chat)
-├── document_agent_ui.html             # Web demo UI
-├── netlify/
-│   └── functions/
-│       └── claude.js                  # Serverless proxy for API key security
-└── netlify.toml
-```
-
-## Key Design Decisions
-
-**Why LangGraph over a prompt chain?** The recovery loop (`validator → recovery_agent → validator`) can't be expressed as a linear chain. LangGraph's conditional edges let the graph genuinely retry — not just tell the LLM to try again in the same prompt.
-
-**Why a Reviewer agent?** A single decision agent anchors on its first read. The Reviewer starts fresh from the same evidence and can overturn. In production document processing, dual-agent review cuts false approval rates significantly.
-
-**Why `interrupt_before` for human approval?** The graph pauses mid-execution — state is serialized and resumed when the human responds. This is real human-in-the-loop, not a post-hoc check.
-
-## Audit Trail
-
-Every agent action is logged with timestamps. In production (medical/pharma context) this is a compliance requirement — you need to know which agent made which decision and when.
-
-```
-[2026-06-09 20:57:00] CLASSIFIER: Analyzing document type...
-[2026-06-09 20:57:03] CLASSIFIER: → invoice (100% confidence)
-[2026-06-09 20:57:03] INVOICE_AGENT: Extracting invoice fields...
-[2026-06-09 20:57:04] INVOICE_AGENT: → 9 fields found, 0 missing
-[2026-06-09 20:57:04] VALIDATOR: Running validation checks...
-[2026-06-09 20:57:10] VALIDATOR: → PASSED
-[2026-06-09 20:57:11] DECISION: → APPROVED
-[2026-06-09 20:57:11] REVIEWER: → Agreed with agent decision
-```
-
-**Youssef Abdelmoneim** · Computer Engineering, American University of Sharjah
+[Notebook](Agentic_Document_System_v2.ipynb) · [Original project notes](docs/notebook.md). The older root HTML files and Netlify prototype are separate experiments, not entry points for the Docker app. The notebook uses external model APIs and may incur costs. Its multi-agent features and sample outputs are not claims about this demo.
