@@ -122,6 +122,28 @@ def test_manual_confirmation_after_field_recovery():
     assert decide(r, "approve").status_code == 200
 
 
+def test_version_exposes_deployed_revision_without_caching(monkeypatch):
+    sha = "f5976e4ba5bc851ce01dded3c2e07fb7dabb87d5"
+    monkeypatch.setenv("RENDER_GIT_COMMIT", sha)
+    api = client()
+    result = api.get("/version")
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json() == {
+        "version": api.get("/openapi.json").json()["info"]["version"],
+        "commit": sha,
+    }
+
+
+@pytest.mark.parametrize("value", [None, "not-a-revision", "a" * 41])
+def test_version_omits_missing_or_invalid_commit(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    else:
+        monkeypatch.setenv("RENDER_GIT_COMMIT", value)
+    assert client().get("/version").json()["commit"] is None
+
+
 def test_health_is_independent_of_external_accounts():
     assert client().get("/health").json() == {"status": "ok"}
 
