@@ -1,10 +1,12 @@
+import os
+import re
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic, perf_counter
 from typing import Annotated, Literal
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Response
 from fastapi.openapi.models import Example
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,7 +16,7 @@ from .workflow import workflow
 
 app = FastAPI(
     title="DocTriage",
-    version="1.1.0",
+    version="1.1.1",
     description=(
         "**Use synthetic invoices only.** Open `POST /triage`, click **Try it out**, "
         "choose a sample and click **Execute**. Copy `run_id` from the response into "
@@ -146,6 +148,17 @@ def review(decision: Review):
             raise HTTPException(409, "Correct the invoice and run the checks again.")
         del pending[decision.run_id]
     return {"status": "approved" if decision.action == "approve" else "rejected"}
+
+
+@app.get("/version", summary="Identify the running API build")
+def version(response: Response) -> dict[str, str | None]:
+    """Return the public Git commit on Render, or null when it is unavailable."""
+    response.headers["Cache-Control"] = "no-store"
+    sha = os.getenv("RENDER_GIT_COMMIT", "")
+    return {
+        "version": app.version,
+        "commit": sha if re.fullmatch("[0-9a-fA-F]{40}", sha) else None,
+    }
 
 
 @app.get("/health")
