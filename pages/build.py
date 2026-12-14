@@ -27,15 +27,24 @@ html = (assets / "index.html").read_text()
 for old, new in [
     ("/static/style.css", "./style.css"),
     ('defer src="/static/demo.js"', 'type="module" src="./start.mjs"'),
-    ('href="/docs"', 'href="https://github.com/YoussefMoneim/docagent"'),
-    ("API docs ↗", "Code &amp; tests ↗"),
+    ('href="/docs"', 'href="https://doctriage-invoices.onrender.com/docs"'),
+    (
+        'href="https://youssefmoneim.github.io/docagent/"',
+        'href="https://doctriage-invoices.onrender.com/"',
+    ),
+    ("Open on-device demo ↗", "Open Docker demo ↗"),
+    ("Use Python in your browser instead.", "Render may take a minute to wake up."),
+    (
+        "This API checks fictional invoices. Edit an amount to test it.",
+        "This demo runs locally. Edit an amount to test it.",
+    ),
     ("LangGraph execution", "Python execution"),
     (
         "FastAPI · LangGraph · Python validation",
         "Python in your browser · Invoice stays on this device",
     ),
     ("Waiting for a run", "Loading Python…"),
-    ("WORKFLOW DEMO", "ON-DEVICE DEMO"),
+    ("FASTAPI + LANGGRAPH", "ON-DEVICE DEMO"),
 ]:
     assert old in html, old
     html = html.replace(old, new)
