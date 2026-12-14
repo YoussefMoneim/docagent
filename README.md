@@ -1,6 +1,6 @@
 # DocTriage · Bilingual invoice review
 
-[**Open the live demo**](https://youssefmoneim.github.io/docagent/) · [Model comparison](evaluation/README.md) · [CI and Docker checks](https://github.com/YoussefMoneim/docagent/actions/workflows/doctriage.yml)
+[**Try in your browser**](https://youssefmoneim.github.io/docagent/) · [**Run on Docker / Render**](https://doctriage-invoices.onrender.com/) · [Interactive API](https://doctriage-invoices.onrender.com/docs) · [Model comparison](evaluation/README.md) · [Build and tests](https://github.com/YoussefMoneim/docagent/actions/workflows/doctriage.yml)
 
 **Try it:** Change the last amount in the Arabic sample from `٨٦٠٫٠٠` to `٨٤٠٫٠٠`. Run checks again. The workflow now allows a reviewer to approve it. Try the misspelled label to see a recovery pass, or remove the invoice number to see why a retry cannot fill in missing evidence.
 
@@ -11,6 +11,16 @@
 - **Public demo:** Python runs in your browser via [Pyodide](https://github.com/pyodide/pyodide/tree/0.29.3) (MPL-2.0). No login or model downloads; the first load fetches the Python runtime. Approval is a one-tab simulation. The browser uses the same [validation and recovery functions](app/core.py) as the server, with a lightweight driver instead of LangGraph.
 - **Docker API:** FastAPI, LangGraph, single-use review decisions and live API docs. GitHub Actions builds and smoke-tests this container before publishing the browser app. GitHub Pages does **not** host the API.
 - **Local LLM experiment:** Qwen3-0.6B classified 24/30 synthetic field labels correctly versus 16/30 for the default classifier. But it made four wrong suggestions versus one. That is why suggestions require human confirmation. These are label-level results, not invoice accuracy. [Read the mistakes, raw results and setup instructions](evaluation/README.md).
+
+## Try the deployed API
+
+The [Docker service](https://doctriage-invoices.onrender.com/) runs on Render Free. Its first request after inactivity can take about a minute. The [on-device version](https://youssefmoneim.github.io/docagent/) works independently. Opening the server version starts a fresh sample; your edits are not transferred. Use synthetic invoices only.
+
+1. Open [Swagger UI](https://doctriage-invoices.onrender.com/docs), expand `POST /triage` and choose **Try it out**. Select the Arabic example and press **Execute**.
+2. Look for `expected: "840.00"` and `can_approve: false`. Paste the returned `run_id` into `POST /review` and try `approve`. The server returns **409**, even if the UI is bypassed.
+3. Run the balanced English example through `POST /triage`. Use its new `run_id` to approve it once (**200**). Repeating that decision returns **410**.
+
+The [health endpoint](https://doctriage-invoices.onrender.com/health) checks reachability. To exercise the actual workflow, run `python tests/smoke.py https://doctriage-invoices.onrender.com` after the service wakes up. The public service uses nearest-neighbour recovery, not the optional local Qwen model.
 
 ## Run locally
 
@@ -49,7 +59,7 @@ node --check app/static/demo.js
 python tests/smoke.py  # requires the container above
 ```
 
-For local development without Docker: `uvicorn app.main:app --port 8765 --reload`. Runtime and dev dependencies are pinned separately. The [CI workflow](.github/workflows/doctriage.yml) runs lint, tests, a container build and an HTTP smoke test. [Render blueprint](render.yaml) specifies free Docker hosting with `/health` and a CI gate. This separate API host is optional. Only `app/` and runtime dependencies enter the image.
+For local development without Docker: `uvicorn app.main:app --port 8765 --reload`. Runtime and dev dependencies are pinned separately. The [CI workflow](.github/workflows/doctriage.yml) runs lint, tests, a container build and an HTTP smoke test. [Render blueprint](render.yaml) specifies free Docker hosting with `/health` and a CI gate. The live API uses this deployment configuration. Only `app/` and runtime dependencies enter the image.
 
 ### Rebuild the browser demo
 

@@ -3,6 +3,11 @@ import {readFile} from 'node:fs/promises';
 import {loadPyodide} from 'pyodide';
 import {makeClient} from '../pages/client.mjs';
 
+const html = await readFile('_site/index.html','utf8');
+for (const url of ['https://doctriage-invoices.onrender.com/','https://doctriage-invoices.onrender.com/docs','https://github.com/YoussefMoneim/docagent']) {
+  assert.ok(html.includes(`href="${url}"`),`Link missing: ${url}`);
+}
+assert.ok(!html.includes('href="/docs"'));
 const api = await makeClient(loadPyodide, name=>readFile(`_site/${name}`,'utf8'));
 const text='Tax invoice\nSupplier: Mirror\nInvoice refernce: PO-17\nDate: 2026-05-28\nSubtotal: 200\nVAT: 10\nTotal: 212';
 const r=api('/triage',{text});

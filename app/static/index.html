@@ -1,7 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DocTriage · Invoice review</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="data:,"><script defer src="/static/demo.js"></script></head>
-<body><header><nav><b><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3H4v20h18V10L15 3v7h7M8 14h10M8 18h7"/></svg>DocTriage</b><div class="links"><a href="https://github.com/YoussefMoneim/docagent/tree/main/evaluation" target="_blank" rel="noopener">Model results ↗</a><a href="/docs" target="_blank" rel="noopener">API docs ↗</a></div></nav></header>
-<main><div class="intro"><div class="kicker">WORKFLOW DEMO &nbsp; / &nbsp; AED</div><h1>Invoice review</h1><p>Change an amount, run the checks and see what needs a human decision.</p></div>
+<body><header><nav><b><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3H4v20h18V10L15 3v7h7M8 14h10M8 18h7"/></svg>DocTriage</b><div class="links"><a href="https://github.com/YoussefMoneim/docagent" target="_blank" rel="noopener">GitHub ↗</a><a href="https://github.com/YoussefMoneim/docagent/tree/main/evaluation" target="_blank" rel="noopener">Model results ↗</a><a href="/docs" target="_blank" rel="noopener">API docs ↗</a></div></nav></header>
+<main><div class="intro">
+  <div><div class="kicker">FASTAPI + LANGGRAPH &nbsp; / &nbsp; AED</div>
+    <h1>Invoice review</h1>
+    <p>This API checks fictional invoices. Edit an amount to test it.</p>
+  </div>
+  <div class="mode">
+    <a href="https://youssefmoneim.github.io/docagent/" target="_blank" rel="noopener">Open on-device demo ↗</a>
+    <span>Use Python in your browser instead.</span>
+  </div>
+</div>
 <div id="samples" role="group" aria-label="Example invoices"><button data-i="0">Arabic · Wrong total</button><button data-i="1">English · Balanced</button><button data-i="2">Unfamiliar label</button><button data-i="3">Missing number</button></div>
 <div class="desk"><section class="source"><div class="top"><label for="source">Source document</label><button id="reset">Reset sample</button></div><textarea id="source" maxlength="2000" autocapitalize="off" spellcheck="false" aria-describedby="hint"></textarea><p id="hint"></p><button class="primary" id="run">Run checks <span>→</span></button></section>
 <section class="result" aria-live="polite"><div class="top"><span>Review result</span><small id="speed"></small></div><h2 id="status">Waiting for a run</h2><div id="issues"></div><dl id="fields"></dl><div id="actions" hidden><button id="approve">Approve</button><button id="reject">Reject</button></div><p id="feedback"></p><details id="trace" hidden><summary>LangGraph execution</summary><ol id="steps"></ol></details></section></div>

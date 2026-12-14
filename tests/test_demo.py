@@ -186,3 +186,30 @@ def test_in_browser_trims_same_whitespace():
 
     with pytest.raises(ValueError):
         in_browser("    ")
+
+
+def test_swagger_examples_demonstrate_a_block_and_an_approval():
+    schema = client().get("/openapi.json").json()
+    operation = schema["paths"]["/triage"]["post"]
+    examples = operation["requestBody"]["content"]["application/json"]["examples"]
+    for name, expected in [("mismatch", False), ("balanced", True)]:
+        response = client().post("/triage", json=examples[name]["value"])
+        assert response.status_code == 200
+        r = response.json()
+        assert r["can_approve"] is expected
+        assert decide(r, "approve").status_code == (200 if expected else 409)
+
+
+def test_review_docs_explain_rejected_and_consumed_runs():
+    schema = client().get("/openapi.json").json()
+    review = schema["paths"]["/review"]["post"]
+    assert {"409", "410"} <= review["responses"].keys()
+    assert "run_id" in review["description"]
+    assert "can_approve" in schema["components"]["schemas"]["TriageResult"]["required"]
+
+
+def test_cloud_review_links_to_browser_alternative_and_same_host_docs():
+    page = client().get("/").text
+    assert 'href="https://youssefmoneim.github.io/docagent/"' in page
+    assert 'href="/docs"' in page
+    assert 'href="https://github.com/YoussefMoneim/docagent"' in page
