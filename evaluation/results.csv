@@ -1,0 +1,31 @@
+lang,label,expected,knn,knn_ms,qwen,qwen_ms
+en,Invoice ID,number,unknown,0.049,number,669.749
+en,Document ref,number,unknown,0.023,unknown,591.039
+en,Issued on,date,unknown,0.018,date,161.923
+en,Date of issue,date,date,0.021,date,204.073
+en,Sold by,supplier,unknown,0.014,supplier,179.784
+en,Supplier nam,supplier,supplier,0.022,supplier,176.306
+en,Net before VAT,subtotal,unknown,0.026,subtotal,203.838
+en,Sub-total,subtotal,unknown,0.017,subtotal,219.751
+en,VAT amnt,vat,vat,0.016,vat,165.86
+en,Tax charged,vat,unknown,0.02,vat,181.196
+en,Grand totl,total,total,0.019,unknown,192.285
+en,Amount payable,total,unknown,0.023,total,228.282
+en,Purchase order,unknown,unknown,0.021,unknown,222.872
+en,Customer name,unknown,unknown,0.02,unknown,173.212
+en,Tax registration ID,unknown,unknown,0.023,unknown,200.645
+ar,رقم فاتورة,number,unknown,0.021,number,166.202
+ar,الرقم المرجعي للفاتورة,number,unknown,0.028,number,168.998
+ar,تاريخ الاصدار,date,date,0.022,date,172.259
+ar,تاريخ إصدار الفاتورة,date,date,0.026,date,168.338
+ar,الشركة الموردة,supplier,unknown,0.022,supplier,169.706
+ar,إسم البائع,supplier,supplier,0.019,supplier,164.401
+ar,القيمة قبل الضريبة,subtotal,unknown,0.027,subtotal,172.928
+ar,المجموع دون ضريبة,subtotal,subtotal,0.025,total,389.195
+ar,مبلغ الضريبة,vat,subtotal,0.023,vat,394.195
+ar,ضريبة مضافة,vat,vat,0.02,vat,163.944
+ar,إجمالي المستحق,total,total,0.023,total,185.343
+ar,المبلغ المطلوب سداده,total,unknown,0.024,total,246.169
+ar,رقم الطلب,unknown,unknown,0.017,number,164.89
+ar,اسم العميل,unknown,unknown,0.019,supplier,162.862
+ar,الرقم الضريبي,unknown,unknown,0.024,number,169.628
